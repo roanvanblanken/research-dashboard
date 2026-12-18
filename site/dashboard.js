@@ -386,7 +386,7 @@ function architectureCampaign(){
     for(const ref of D.literature){const p=document.createElement("p");const a=document.createElement("a");a.href=ref.url;a.textContent=ref.title;p.append(a);section.append(p);}
     main.append(section);
   }
-  main.querySelector("#archStats").textContent=JSON.stringify(D.focus?.architecture_selection||{},null,2);
+  main.querySelector("#archStats").textContent=JSON.stringify(D.focus?.architecture_selection_v2||D.focus?.architecture_selection||{},null,2);
   main.querySelector("#archScheduler").textContent=JSON.stringify(D.focus?.architecture_campaign||{},null,2);
   const filters=main.querySelector("#architectureFilters");
   const values={Family:rows.map(r=>r.family),Dataset:rows.map(r=>r.config?.dataset),Backbone:rows.map(r=>r.config?.backbone),
