@@ -1,5 +1,5 @@
 (async()=>{
-const manifest={"metrics":"data/metrics.json","history":"data/history.json","datasets":"data/datasets.json","scale":"data/scale.json","reef":"data/reef.json","segmentation":"data/segmentation.json","assets":"data/assets.json","figures":"data/figures.json","focus":"data/focus.json","overnight_figures":"data/overnight_figures.json","metric_names":"data/metric_names.json","validations":"data/validations.json","architectures":"data/architectures.json"};
+const manifest={"metrics":"data/metrics.json","history":"data/history.json","datasets":"data/datasets.json","scale":"data/scale.json","reef":"data/reef.json","segmentation":"data/segmentation.json","assets":"data/assets.json","figures":"data/figures.json","focus":"data/focus.json","overnight_figures":"data/overnight_figures.json","metric_names":"data/metric_names.json","validations":"data/validations.json","architectures":"data/architectures.json","literature":"data/literature.json"};
 const D=Object.fromEntries(await Promise.all(Object.entries(manifest).map(async([k,p])=>[k,await (await fetch(p)).json()])));
 
 
@@ -380,6 +380,12 @@ function overview(){
 function architectureCampaign(){
   const rows=D.architectures||[];
   html(main,'<h1>Architecture campaign</h1><p class="muted">Roan van Blanken · Pilot and training-site validation; held-out rows are labeled separately.</p><div id="architectureFilters" class="filters"></div><div id="architectureResults"></div><h2>Selection and seed statistics</h2><pre id="archStats"></pre><h2>Scheduler and budget</h2><pre id="archScheduler"></pre>');
+  if(D.literature?.length){
+    const section=document.createElement("section");
+    const title=document.createElement("h2");title.textContent="Methods and literature";section.append(title);
+    for(const ref of D.literature){const p=document.createElement("p");const a=document.createElement("a");a.href=ref.url;a.textContent=ref.title;p.append(a);section.append(p);}
+    main.append(section);
+  }
   main.querySelector("#archStats").textContent=JSON.stringify(D.focus?.architecture_selection||{},null,2);
   main.querySelector("#archScheduler").textContent=JSON.stringify(D.focus?.architecture_campaign||{},null,2);
   const filters=main.querySelector("#architectureFilters");
@@ -421,6 +427,6 @@ function navigate(i){
 html(nav,pages.map((label,i)=>`<button data-page="${i}">${label}</button>`).join(""));
 nav.querySelectorAll("button").forEach(b=>b.onclick=()=>navigate(Number(b.dataset.page)));
 document.querySelector("#close").onclick=()=>dialog.close();
-navigate(0);
+navigate(pages.length-1);
 
 })().catch(e=>{document.querySelector("main").textContent="Loading failed: "+e.message});
