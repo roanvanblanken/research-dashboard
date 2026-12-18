@@ -12,8 +12,11 @@ const pct = v => Number.isFinite(v) ? (100*v).toFixed(2)+"%" : "—";
 const num = (v,d=3) => Number.isFinite(v) ? v.toFixed(d) : "—";
 const html = (node,value) => { node.innerHTML=value; };
 const asset = path => D.assets[path] || "";
-const reefCases = D.reef.flatMap((r,runIndex)=>Object.entries(r.protocols).flatMap(([protocol,p])=>
-  p.examples.map(e=>({...e,run:r.run,backbone:r.backbone,k:r.k,runIndex,protocol}))));
+let reefCases=[];
+function initializeCases(){
+  reefCases=D.reef.flatMap((r,runIndex)=>Object.entries(r.protocols).flatMap(([protocol,p])=>
+    p.examples.map(e=>({...e,run:r.run,backbone:r.backbone,k:r.k,runIndex,protocol}))));
+}
 const classes = {old:"Known",shared_novel:"Shared novel",unseen:"Fully unseen"};
 const options = val => [...new Set(val.filter(v=>v!==undefined&&v!==null&&v!==""))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
 function filterControl(name, vals, chosen="") {
@@ -220,7 +223,14 @@ function inspectReef(e){
   table(detail.querySelector("#rn"),[["Point",r=>r.id],["Genus",r=>r.genus],["Cosine similarity",r=>r.cosine,v=>num(v)]],e.neighbors);
   downloadButtons(detail,e);
 }
-function showCase(e){
+async function showCase(e){
+  if(e.detail_url){
+    try{
+      const response=await fetch(e.detail_url);
+      if(!response.ok)throw new Error(response.status);
+      e=await response.json();
+    }catch(error){detail.textContent="Unable to load correspondence details: "+error.message;dialog.showModal();return;}
+  }
   if(e.dataset==="ReefNet")inspectReef(e);
   else if(e.dataset==="Coralscapes V2")inspectSeg(e);
   else inspectScale(e);
@@ -336,7 +346,7 @@ function history(){
 }
 function overview(){
   html(main,`<h1>Research explorer</h1>
-    <p>${D.scale.examples.length} tree case views · ${reefCases.length} ReefNet point views · ${D.segmentation.length} Coralscapes frames · ${D.metrics.length} method/result rows</p>
+    <p>${(D.summary_counts?.scale??D.scale.examples.length)} tree case views · ${(D.summary_counts?.reef??reefCases.length)} ReefNet point views · ${(D.summary_counts?.segmentation??D.segmentation.length)} Coralscapes frames · ${(D.summary_counts?.metrics??D.metrics.length)} method/result rows</p>
     <h2>ScaleDINO</h2><ul class="overview-list">
       <li>Compare same-raster crop transforms with the independent HARV 2019→2022 acquisition. Per-point lines, shared geometry, spatial error and image-only versus geospatial scores are available in each aligned case.</li>
       <li>BCI masked retrieval includes a mask-only control. HARV includes a map-coordinate control. The controls measure how much identity information is already present in those inputs.</li>
@@ -386,7 +396,7 @@ function architectureCampaign(){
     for(const ref of D.literature){const p=document.createElement("p");const a=document.createElement("a");a.href=ref.url;a.textContent=ref.title;p.append(a);section.append(p);}
     main.append(section);
   }
-  main.querySelector("#archStats").textContent=JSON.stringify(D.focus?.architecture_selection_v2||D.focus?.architecture_selection||{},null,2);
+  main.querySelector("#archStats").textContent=JSON.stringify({prior:D.focus?.architecture_selection_v2||D.focus?.architecture_selection||{},deep:D.focus?.deep_selection||{},hybrid:D.focus?.hybrid_selection||{}},null,2);
   main.querySelector("#archScheduler").textContent=JSON.stringify(D.focus?.architecture_campaign||{},null,2);
   const filters=main.querySelector("#architectureFilters");
   const values={Family:rows.map(r=>r.family),Dataset:rows.map(r=>r.config?.dataset),Backbone:rows.map(r=>r.config?.backbone),
@@ -417,7 +427,20 @@ function architectureCampaign(){
   }
   filters.querySelectorAll("select").forEach(s=>s.onchange=render);render();
 }
-function navigate(i){
+let navigationVersion=0;
+async function navigate(i){
+  const version=++navigationVersion;
+  if(typeof loadResearchSections==="function"){
+    const sections=[
+      ["summary_counts","focus","validations","figures","overnight_figures"],
+      ["metrics","metric_names"],["scale","assets"],["metrics","metric_names","reef"],
+      ["reef","segmentation","assets"],["metrics","metric_names"],["datasets"],["history"],
+      ["architectures","focus","literature"]];
+    main.textContent="Loading research results…";
+    try{await loadResearchSections(sections[i]);}catch(error){main.textContent="Loading failed: "+error.message;return;}
+    if(version!==navigationVersion)return;
+  }
+  initializeCases();
   nav.querySelectorAll("button").forEach((b,j)=>j===i?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(dialog.open)dialog.close();
   const render=[overview,()=>quantitative("ScaleDINO"),()=>qualitative(true),()=>quantitative("CoralDiscovery"),
