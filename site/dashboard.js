@@ -390,6 +390,20 @@ function overview(){
 function architectureCampaign(){
   const rows=D.architectures||[];
   html(main,'<h1>Architecture campaign</h1><p class="muted">Roan van Blanken · Pilot and training-site validation; held-out rows are labeled separately.</p><div id="architectureFilters" class="filters"></div><div id="architectureResults"></div><h2>Selection and seed statistics</h2><pre id="archStats"></pre><h2>Scheduler and budget</h2><pre id="archScheduler"></pre>');
+  const gates=rows.filter(r=>r.family==="pareto-gates");
+  function plot(title,points,xLabel,yLabel){
+    if(!points.length)return;
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),min=Math.min(...xs),bottom=Math.min(...ys);
+    const x=v=>45+390*(v-min)/(Math.max(...xs)-min||1), y=v=>145-125*(v-bottom)/(Math.max(...ys)-bottom||1);
+    const section=document.createElement("section");
+    section.innerHTML='<h2>'+esc(title)+'</h2><svg viewBox="0 0 480 185" width="480" role="img"><path d="M45 15V145H445" fill="none" stroke="currentColor"/>'+points.map(p=>'<circle r="4" fill="steelblue" cx="'+x(p[0])+'" cy="'+y(p[1])+'"><title>'+esc(p[2])+' '+num(p[0])+' / '+num(p[1])+'</title></circle>').join('')+'<text x="50" y="175" fill="currentColor">'+esc(xLabel)+' · '+esc(yLabel)+'</text></svg>';
+    main.append(section);
+  }
+  plot("Discovery trade-offs",gates.map(r=>[r.metrics.novel_macro,r.metrics.ari,r.run]),"Horizontal: novel macro recall","vertical: ARI");
+  for(const row of rows.filter(r=>r.curve?.length)){
+    const k=Number.isFinite(row.curve[0].miou)?"miou":"mrr";
+    plot(row.family+" · "+row.run,row.curve.filter(e=>Number.isFinite(e[k])).map(e=>[e.epoch,e[k],row.run]),"Horizontal: epoch","vertical: "+k);
+  }
   if(D.literature?.length){
     const section=document.createElement("section");
     const title=document.createElement("h2");title.textContent="Methods and literature";section.append(title);
